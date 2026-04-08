@@ -1,0 +1,24 @@
+[Unit]
+Description=JARVIS Voice Assistant
+After=network.target sound.target
+Wants=network.target
+
+[Service]
+Type=simple
+User=__USER__
+WorkingDirectory=__JARVIS_DIR__
+ExecStart=__JARVIS_DIR__/venv/bin/python __JARVIS_DIR__/main.py
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=jarvis
+
+# Give audio access
+SupplementaryGroups=audio
+
+# Environment
+Environment="PYTHONUNBUFFERED=1"
+
+[Install]
+WantedBy=multi-user.target

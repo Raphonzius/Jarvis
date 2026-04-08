@@ -1,0 +1,7 @@
+openai>=1.35.0
+openwakeword>=0.6.0
+pyaudio>=0.2.14
+webrtcvad>=2.0.10
+apscheduler>=3.10.4
+python-dotenv>=1.0.0
+numpy>=1.24.0
