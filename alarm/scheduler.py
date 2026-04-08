@@ -12,7 +12,8 @@ Usage:
 """
 
 import logging
-from datetime import datetime, timedelta
+from collections.abc import Callable
+from datetime import datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.jobstores.sqlalchemy import SQLAlchemyJobStore
@@ -23,9 +24,9 @@ log = logging.getLogger(__name__)
 
 
 class AlarmScheduler:
-    def __init__(self, on_alarm) -> None:
+    def __init__(self, on_alarm: Callable[[], None]) -> None:
         """
-        on_alarm: callable(alarm_id: str) — called when an alarm fires.
+        on_alarm: called with no arguments when an alarm fires.
         """
         self._on_alarm = on_alarm
         jobstores = {
@@ -54,10 +55,6 @@ class AlarmScheduler:
             raise ValueError(f"Invalid time format: {time_str!r}. Use HH:MM.")
 
         job_id = f"alarm_{t.hour:02d}{t.minute:02d}"
-
-        # Remove existing alarm at same time if any
-        if self._scheduler.get_job(job_id):
-            self._scheduler.remove_job(job_id)
 
         self._scheduler.add_job(
             func=self._fire,
@@ -104,12 +101,12 @@ class AlarmScheduler:
         """Return list of scheduled alarm times as 'HH:MM' strings."""
         alarms = []
         for job in self._scheduler.get_jobs():
-            if job.id.startswith("alarm_"):
-                trigger = job.trigger
-                # Extract hour/minute from CronTrigger fields
-                h = str(trigger.fields[5])   # hour field
-                m = str(trigger.fields[6])   # minute field
-                alarms.append(f"{int(h):02d}:{int(m):02d}")
+            if not job.id.startswith("alarm_"):
+                continue
+            fields = {f.name: str(f) for f in job.trigger.fields}
+            h = int(fields["hour"])
+            m = int(fields["minute"])
+            alarms.append(f"{h:02d}:{m:02d}")
         return sorted(alarms)
 
     def _fire(self) -> None:

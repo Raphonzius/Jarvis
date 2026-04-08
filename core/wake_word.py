@@ -15,11 +15,9 @@ Usage:
 
 import logging
 import threading
-import collections
-import struct
+from collections.abc import Callable
 
 import numpy as np
-import pyaudio
 import webrtcvad
 import openwakeword
 from openwakeword.model import Model
@@ -27,9 +25,6 @@ from openwakeword.model import Model
 import config
 
 log = logging.getLogger(__name__)
-
-# Download openWakeWord models on first run
-openwakeword.utils.download_models()
 
 
 class WakeWordListener:
@@ -39,17 +34,21 @@ class WakeWordListener:
     """
 
     def __init__(self) -> None:
+        import pyaudio  # lazy: fails clearly at instantiation, not import
+
+        openwakeword.utils.download_models()  # no-op if already downloaded
         self._model = Model(
             wakeword_models=["hey_jarvis"],
             inference_framework="tflite",
         )
         self._vad = webrtcvad.Vad(config.VAD_AGGRESSIVENESS)
         self._pa = pyaudio.PyAudio()
+        self._pyaudio = pyaudio
         self._running = False
         self._thread: threading.Thread | None = None
-        self._callback = None
+        self._callback: Callable[[bytes], None] | None = None
 
-    def start(self, callback) -> None:
+    def start(self, callback: Callable[[bytes], None]) -> None:
         """Start listening in a background daemon thread."""
         self._callback = callback
         self._running = True
@@ -67,7 +66,7 @@ class WakeWordListener:
         stream = self._pa.open(
             rate=config.SAMPLE_RATE,
             channels=config.CHANNELS,
-            format=pyaudio.paInt16,
+            format=self._pyaudio.paInt16,
             input=True,
             input_device_index=config.INPUT_DEVICE_INDEX,
             frames_per_buffer=config.WAKE_WORD_CHUNK_SIZE,

@@ -25,6 +25,7 @@ Usage:
 import re
 import time
 import logging
+import threading
 from collections.abc import Generator
 from openai import OpenAI
 
@@ -40,6 +41,7 @@ _client = OpenAI(
 # Conversation memory — list of {"role": ..., "content": ...}
 _history: list[dict] = []
 _last_message_time: float = 0.0
+_history_lock = threading.Lock()
 
 _ALARM_PATTERN    = re.compile(r"ALARM\s+(\d{1,2}:\d{2})")
 _SENTENCE_ENDINGS = re.compile(r"(?<=[.!?])\s+")   # split on sentence boundaries
@@ -73,15 +75,13 @@ def stream_chat(
     """
     global _last_message_time
 
-    _maybe_clear_memory()
-    _history.append({"role": "user", "content": user_message})
-    _last_message_time = time.time()
-
-    # Trim memory
-    if len(_history) > config.CONVERSATION_MEMORY_TURNS * 2:
-        _history[:] = _history[-(config.CONVERSATION_MEMORY_TURNS * 2):]
-
-    messages = [{"role": "system", "content": config.SYSTEM_PROMPT}] + _history
+    with _history_lock:
+        _maybe_clear_memory()
+        _history.append({"role": "user", "content": user_message})
+        _last_message_time = time.time()
+        if len(_history) > config.CONVERSATION_MEMORY_TURNS * 2:
+            _history[:] = _history[-(config.CONVERSATION_MEMORY_TURNS * 2):]
+        messages = [{"role": "system", "content": config.SYSTEM_PROMPT}] + list(_history)
 
     log.debug("Streaming NIM: %r", user_message[:80])
 
@@ -130,13 +130,14 @@ def stream_chat(
             yield clean, alarm_time
 
     # Save full response to memory
-    _history.append({"role": "assistant", "content": full_resp.strip()})
+    with _history_lock:
+        _history.append({"role": "assistant", "content": full_resp.strip()})
 
 
 def clear_memory() -> None:
     """Manually clear conversation history."""
-    global _history
-    _history = []
+    with _history_lock:
+        _history.clear()
     log.debug("Conversation memory cleared.")
 
 

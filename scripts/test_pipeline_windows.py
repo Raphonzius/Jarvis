@@ -17,12 +17,10 @@ Run:
 
 import os
 import sys
-import wave
 import tempfile
 import subprocess
 from pathlib import Path
 
-import numpy as np
 import sounddevice as sd
 import soundfile as sf
 from dotenv import load_dotenv
@@ -52,7 +50,7 @@ def list_devices() -> None:
         print(f"    [{d['index']}] {d['name']} ({tag})")
 
 
-def find_device(hint: str, kind: str) -> int:
+def find_device(hint: str, kind: str) -> int | None:
     for d in sd.query_devices():
         if hint.lower() not in d["name"].lower():
             continue

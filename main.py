@@ -13,6 +13,7 @@ Main loop:
 import logging
 import signal
 import sys
+import threading
 import time
 
 import config
@@ -39,27 +40,23 @@ log = logging.getLogger("jarvis")
 
 _scheduler: AlarmScheduler | None = None
 _listener: WakeWordListener | None = None
-_busy = False  # prevent overlapping wake word triggers
+_busy_lock = threading.Lock()  # atomic: prevent overlapping wake word triggers
 
 
 # ── Wake word callback ────────────────────────────────────────────────────────
 
 def on_wake(audio_bytes: bytes) -> None:
     """Called by WakeWordListener when 'Hey Jarvis' is detected."""
-    global _busy
-
-    if _busy:
+    if not _busy_lock.acquire(blocking=False):
         log.debug("Still processing previous request — ignoring wake.")
         return
-
-    _busy = True
     try:
         _process(audio_bytes)
     except Exception as e:
         log.exception("Error in pipeline: %s", e)
         speak("Desculpe, senhor. Ocorreu um erro interno.")
     finally:
-        _busy = False
+        _busy_lock.release()
 
 
 def _process(audio_bytes: bytes) -> None:
@@ -133,7 +130,15 @@ def main() -> None:
 
 
 def _check_requirements() -> None:
-    """Fail fast with clear messages if binaries/models are missing."""
+    """Fail fast with clear messages if binaries/models are missing.
+
+    Set JARVIS_DEV=1 in .env to skip binary checks (Windows dev mode).
+    """
+    import os
+    if os.getenv("JARVIS_DEV") == "1":
+        log.warning("JARVIS_DEV=1 — skipping binary checks (dev mode).")
+        return
+
     missing = []
 
     if not config.WHISPER_BIN.exists():
