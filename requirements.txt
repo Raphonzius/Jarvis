@@ -5,6 +5,6 @@ webrtcvad>=2.0.10
 apscheduler>=3.10.4
 sqlalchemy>=2.0
 python-dotenv>=1.0.0
-numpy>=1.24.0
+numpy>=2.4.4
 sounddevice>=0.4.0
 soundfile>=0.12.0

@@ -33,7 +33,7 @@ from core.llm import chat
 
 SAMPLE_RATE    = 16000
 CHANNELS       = 1
-RECORD_SECONDS = 5
+RECORD_SECONDS = 10
 
 IN_NAME_HINT   = "microfones"  # Intel Smart Sound mic
 OUT_NAME_HINT  = "realtek"     # Realtek speakers
